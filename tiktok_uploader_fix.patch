@@ -1,0 +1,55 @@
+--- a/tiktok_uploader/upload.py
++++ b/tiktok_uploader/upload.py
+@@ -1,6 +1,6 @@
+ # Apply this patch to the installed tiktok-uploader library:
+-#   patch -p1 < tiktok_uploader_fix.patch
+-# File to patch: site-packages/tiktok_uploader/upload.py
++#   Find the file: python -c "import tiktok_uploader; print(tiktok_uploader.__file__)"
++#   Then run:      patch -p0 PATH/TO/upload.py tiktok_uploader_fix.patch
+
+ # =============================================================================
+ # FIX 1 & 2: Add two new functions before _remove_split_window
+@@ -539,6 +539,36 @@
+ # Insert the following two functions BEFORE the def _remove_split_window line:
+ # -----------------------------------------------------------------------
+
++def _dismiss_content_check_modal(page: Page) -> None:
++    """
++    Dismisses the 'Content check lite' modal by clicking Cancel if it appears.
++    TikTok shows this modal after video upload, blocking subsequent interactions.
++    """
++    try:
++        cancel_btn = page.locator("xpath=//button[.//div[text()='Cancel']]")
++        if cancel_btn.is_visible(timeout=5000):
++            cancel_btn.click()
++            logger.debug(green("Dismissed content check modal"))
++    except Exception:
++        pass
++
++
++def _dismiss_joyride_overlay(page: Page) -> None:
++    """
++    Removes the react-joyride tutorial overlay if it appears, as it blocks all clicks.
++    TikTok's onboarding overlay intercepts pointer events, preventing description
++    and interactivity settings from being set.
++    """
++    try:
++        page.evaluate("""
++            const portal = document.getElementById('react-joyride-portal');
++            if (portal) portal.remove();
++        """)
++        logger.debug(green("Removed joyride overlay"))
++    except Exception:
++        pass
++
++
+ # =============================================================================
+ # FIX 3: In complete_upload_form(), after _remove_split_window, add two calls:
+ # -----------------------------------------------------------------------
+@@ -368,6 +398,8 @@
+     if not skip_split_window:
+         _remove_split_window(page)
++    _dismiss_content_check_modal(page)
++    _dismiss_joyride_overlay(page)
+     _set_interactivity(page, **kwargs)
+     _set_description(page, description)
